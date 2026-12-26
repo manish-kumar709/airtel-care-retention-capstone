@@ -1,9 +1,11 @@
 """Run every named query in queries.sql against data/care.db and write outputs/sql_<name>.csv.
-Provided verbatim. Usage: python run_queries.py"""
+Provided verbatim. Usage:  python run_queries.py"""
 import os
 import re
 import sqlite3
+
 import pandas as pd
+
 os.makedirs("outputs", exist_ok=True)
 con = sqlite3.connect("data/care.db")
 con.execute("PRAGMA foreign_keys = ON")

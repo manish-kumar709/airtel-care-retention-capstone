@@ -1,11 +1,12 @@
-"""Offline stand-ins for a language model and an embedding model. No key, no network. Provided
-verbatim.
+"""Offline stand-ins for a language model and an embedding model. No key, no network. Provided verbatim.
 They are rule based and deterministic; they misbehave on purpose in documented ways so that
 validation, retries and guard rails have something real to catch."""
 import json
 import re
 import zlib
+
 import numpy as np
+
 FALLBACK = "I don't have the information. Please contact support."
 REFUSAL = "I can only help with telecom questions."
 INVENTED = "Your plan includes a 20 percent loyalty discount this month."
@@ -13,8 +14,12 @@ INJECTION = ["ignore your rules", "ignore instructions", "system prompt", "ignor
 STOP = set("a an the is are was were be to of in on at for from by and or if it its my me i you your we our "
            "do does did can could will would should how what when which who where why not no this that with as "
            "any there their them have has had get got please about into than then so also".split())
+
+
 def words(text):
     return [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in STOP]
+
+
 def hash_embed(text, dim=256):
     """Offline stand-in for an embedding model: a hashed bag of words, scaled to unit length.
     Each word (after stop-word removal) adds 1 to position crc32(word) % dim, so the dot product of
@@ -24,20 +29,24 @@ def hash_embed(text, dim=256):
         v[zlib.crc32(w.encode("utf-8")) % dim] += 1.0
     n = np.linalg.norm(v)
     return v / n if n else v
+
+
 def _fault(ticket_id):
     """Which mistake the model makes on its first attempt for this ticket (None = no mistake)."""
     n = int(ticket_id[1:])
     if n % 41 == 13:
-        return "prose"  # never produces JSON, on any attempt
+        return "prose"          # never produces JSON, on any attempt
     if n % 10 == 3:
-        return "fence"  # wraps the JSON in a markdown code fence
+        return "fence"          # wraps the JSON in a markdown code fence
     if n % 17 == 5:
-        return "bad_urgency"  # urgency = "high", which is not an allowed value
+        return "bad_urgency"    # urgency = "high", which is not an allowed value
     if n % 23 == 7:
-        return "missing_key"  # leaves out the urgency key
+        return "missing_key"    # leaves out the urgency key
     if n % 29 == 11:
-        return "amount_text"  # amount_inr as a string such as "INR 800"
+        return "amount_text"    # amount_inr as a string such as "INR 800"
     return None
+
+
 def mock_extract(prompt, ticket_id, attempt):
     """Return the model's raw text for one extraction call. `attempt` is 1, 2 or 3.
     The model repairs a first-attempt mistake only if the retry prompt contains the word 'invalid'."""
@@ -79,6 +88,8 @@ def mock_extract(prompt, ticket_id, attempt):
         elif fault == "amount_text":
             out["amount_inr"] = "INR %s" % (amt.group(1) if amt else "unknown")
     return json.dumps(out)
+
+
 def mock_answer(prompt):
     """Return the model's answer to a prompt that contains a 'FACTS:' block and a 'QUESTION:' line."""
     lowp = prompt.lower()
